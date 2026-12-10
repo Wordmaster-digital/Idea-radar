@@ -138,3 +138,24 @@ PR과 main 변경 시 Windows/Linux의 Python 3.11/3.12에서 테스트한다. �
 - `idea_ladder_prompt.md` 사람이 직접 쓰는 심층 검증 프롬프트(자동 실행에서 직접 읽지 않음) · `kr_check.py` 키워드 중복 검사기
 - `daily_digest.py` 기존 해외 다이제스트. 자동 실행에서는 빠졌고 `python daily_digest.py`로 직접 돌릴 수 있다
 - 이전 설계와 구현 계획은 `docs/superpowers/` 아래에 있다. 전환 전 기록이므로 현재 인증·모델·실행 설정은 이 README와 실행 코드를 따른다
+
+## 기회 레이더
+
+매일 08:41(KST)에 GitHub Actions가 Claude 에이전트를 실행해, 프로필에 맞는 인턴·일경험·채용 공고와 공모전·대외활동을 찾아 디스코드로 보냅니다. PC는 켜 둘 필요가 없습니다.
+
+- 에이전트는 공공(잡알리오·나라일터·고용24·KOTRA)과 민간(잡코리아·사람인·원티드 등) 채용 사이트를 웹 검색으로 살펴보고, 공고 원문의 지원 자격을 프로필과 대조합니다.
+- 코드는 링크가 실제로 열리는지, 마감·중복, 필수 외국어·경력·졸업 시기·어학 점수·자격증 조건을 다시 검사합니다.
+- 인턴·채용 메시지는 ✅ 지금 지원 가능 / 🟡 시험만 보면 가능 / 🟠 자격 보완 필요 / ⏸ 시기 미도래 / ❌ 제외로 나뉘고, 자격 로드맵과 PDF가 함께 옵니다.
+
+| Secrets·변수 | 용도 |
+|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | Claude 구독 토큰. `claude setup-token`으로 발급하고 1년마다 다시 발급 |
+| `OPPORTUNITY_PROFILE_JSON` | 프로필 v2. 형식은 `opportunity_radar/profile.example.json` |
+| `OPPORTUNITY_DISCORD_WEBHOOK_URL` 또는 `DISCORD_WEBHOOK_URL` | 발송 채널 |
+| 변수 `OPPORTUNITY_MODEL` | 선택. 에이전트 모델 |
+
+찾는 방법과 판정 기준을 바꾸려면 `opportunity_radar/prompt.md`를 고칩니다. 발송 기록은 `bot-state` 브랜치에 남습니다.
+
+로컬 미리보기(발송·기록 변경 없음):
+
+    python -m opportunity_radar --dry-run --profile opportunity_radar/profile.example.json
