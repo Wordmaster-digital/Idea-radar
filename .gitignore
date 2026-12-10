@@ -10,3 +10,4 @@ logs/
 reports/
 output/
 tmp/
+_state/
