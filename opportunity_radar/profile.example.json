@@ -1,0 +1,19 @@
+{
+  "version": 2,
+  "education": {"majors": ["경영학"], "year": 3, "graduation": "2028-02"},
+  "languages": {
+    "usable": ["한국어", "영어"],
+    "scores": [{"test": "TOEIC", "score": "850", "date": "2026-05"}],
+    "obtainable": [{"test": "OPIc", "level": "IM2"}]
+  },
+  "certifications": {"held": ["한국사능력검정 2급"], "planned": ["컴퓨터활용능력 1급"]},
+  "skills": ["엑셀", "PPT"],
+  "experiences": ["교내 마케팅 학회 활동"],
+  "targets": {
+    "roles": ["공공기관 사무·행정"],
+    "org_types": ["공공기관", "공기업"],
+    "employment": ["체험형 인턴", "채용연계형 인턴"],
+    "regions": ["서울", "경기"]
+  },
+  "exclude": ["제2외국어 필수", "경력자만 지원"]
+}
