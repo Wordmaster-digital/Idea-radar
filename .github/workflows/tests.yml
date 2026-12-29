@@ -24,5 +24,11 @@ jobs:
         run: pip install -r requirements.txt
       - name: Check dependencies
         run: pip check
-      - name: Run offline tests
+      - name: 공용 모듈
+        run: python -m unittest discover -s common/tests -t . -v
+      - name: 기회 레이더
+        run: python -m unittest discover -s opportunity_radar/tests -t . -v
+      - name: 프로젝트 레이더
+        run: python -m unittest discover -s project_radar/tests -t . -v
+      - name: 아이디어 레이더 (3단계에서 교체 예정)
         run: python -m unittest discover -s tests -v
