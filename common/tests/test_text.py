@@ -33,3 +33,14 @@ class TextTests(unittest.TestCase):
 
     def test_title_terms_skip_generic_words_and_numbers(self):
         self.assertEqual(text.title_terms("가상청", "2027 공공데이터 활용 공모전", {"공모전"}), ["가상청", "공공데이터", "활용"])
+
+    def test_card_value_keeps_the_link_whole(self):
+        tail = text.link("공고 보기", "https://ex.com/" + "a" * 200)
+        value = text.card_value(["첫 줄", "가" * 600], tail)
+        self.assertLessEqual(len(value), 450)
+        self.assertTrue(value.startswith("첫 줄\n"))
+        self.assertTrue(value.endswith(tail))
+
+    def test_card_value_replaces_an_oversized_link(self):
+        value = text.card_value(["본문"], text.link("공고 보기", "https://ex.com/" + "a" * 900))
+        self.assertEqual(value, "본문\n링크는 첨부 PDF에 있습니다")

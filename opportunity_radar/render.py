@@ -1,5 +1,5 @@
 """Discord messages and the PDF report text for the opportunity radar."""
-from common.text import cut as _cut, fit_content, link
+from common.text import card_value, cut as _cut, fit_content, link
 from . import checks
 from .schema import BUCKETS
 
@@ -24,9 +24,8 @@ def _card_embed(cards):
                  "연결: " + _cut(row["fit_reason"], 160)]
         if row["bonus"]:
             parts.append("가산점: " + _cut(", ".join(row["bonus"]), 80))
-        parts.append(link("공고 보기", row['url']))
         fields.append({"name": _cut(f"{index}. {row['organization']} · {row['title']}", 100),
-                       "value": _cut("\n".join(parts), 450) if len("\n".join(parts)) > 450 else "\n".join(parts)})
+                       "value": card_value(parts, link("공고 보기", row["url"]))})
     return {"title": f"✅ 지금 지원 가능 TOP {len(cards)}", "color": COLOR, "fields": fields}
 
 

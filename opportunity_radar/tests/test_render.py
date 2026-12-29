@@ -36,6 +36,13 @@ class RenderTests(unittest.TestCase):
             self.assertIn(text, content)
         self.assertEqual([f["name"] for f in embeds[0]["fields"]], ["1. 가 · 체험형 청년인턴"])
 
+    def test_card_link_is_never_cut(self):
+        url = "https://ex.com/" + "a" * 300
+        data = results({"eligible": [row("가", url=url, fit_reason="긴 설명 " * 60, bonus=["가산점 " * 30])]})
+        value = render.career_message(data, TODAY)[1][0]["fields"][0]["value"]
+        self.assertTrue(value.endswith(f"[공고 보기]({url})"))
+        self.assertLessEqual(len(value), 450)
+
     def test_limits_hold_with_many_long_rows(self):
         long = "긴 설명 " * 200
         data = results({"eligible": [row(f"기관{n}", fit_reason=long) for n in range(15)],

@@ -30,6 +30,14 @@ def fit_content(lines, limit=1900):
     return "\n".join(lines)
 
 
+def card_value(lines, tail, limit=450):
+    """Embed field text. The body is trimmed to make room, so the closing link is never cut in half."""
+    if len(tail) > limit - 100:
+        tail = "링크는 첨부 PDF에 있습니다"
+    body, room = "\n".join(lines), limit - len(tail) - 1
+    return (body if len(body) <= room else body[: room - 1] + "…") + "\n" + tail
+
+
 def iso_date(value):
     try:
         return date.fromisoformat(value) if value else None
