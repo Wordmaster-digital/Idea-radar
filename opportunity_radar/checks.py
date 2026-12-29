@@ -1,10 +1,10 @@
 """Deterministic checks on the agent's postings: links, duplicates, deadlines, hard rules, ranking."""
-import hashlib
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 
 from common import links, state
+from common.text import identity as text_identity, iso_date, title_terms
 from . import profile as profiles
 from .schema import BUCKETS
 
@@ -33,19 +33,11 @@ GENERIC = {"모집", "공고", "채용", "인턴", "인턴십", "체험형", "�
 
 
 def identity(row):
-    key = links.norm(row["organization"]) + "|" + links.norm(row["title"])
-    return hashlib.sha256(key.encode()).hexdigest()[:24]
+    return text_identity(row["organization"], row["title"])
 
 
 def label(row):
     return f"{row['organization']} · {row['title']}"
-
-
-def _date(text):
-    try:
-        return date.fromisoformat(text) if text else None
-    except ValueError:
-        return None
 
 
 def _usable(profile):
@@ -70,7 +62,7 @@ def foreign_required(row, profile):
 def graduation_blocked(row, profile, today):
     kind = row["requirements"]["graduation"]
     graduation = profiles.graduation(profile)
-    deadline = _date(row["deadline"]) or today
+    deadline = iso_date(row["deadline"]) or today
     if kind == "졸업자":
         return graduation > deadline
     if kind == "졸업예정자":
@@ -154,12 +146,6 @@ def apply_rules(row, profile, today):
     return bucket, missing
 
 
-def _terms(row):
-    words = [w for w in re.split(r"[\s·,/()\[\]]+", row["title"])
-             if len(links.norm(w)) >= 2 and links.norm(w) not in GENERIC and not w.isdigit()]
-    return [row["organization"]] + words[:4]
-
-
 def _sort_key(row):
     return (row["link_status"] != "verified", ORG_PRIORITY.get(row["org_type"], 2), row["deadline"] or "9999")
 
@@ -170,7 +156,7 @@ def process(postings, profile, saved, today, *, verify=links.verify):
     unique = {}
     for row in postings[:MAX_POSTINGS]:
         key = identity(row)
-        deadline = _date(row["deadline"])
+        deadline = iso_date(row["deadline"])
         if key in unique:
             dropped["duplicate"] += 1
         elif state.is_seen(saved, key):
@@ -181,7 +167,7 @@ def process(postings, profile, saved, today, *, verify=links.verify):
             unique[key] = {**row, "id": key}
     rows = list(unique.values())
     with ThreadPoolExecutor(max_workers=5) as pool:
-        results = list(pool.map(lambda r: verify(r["url"], _terms(r)), rows))
+        results = list(pool.map(lambda r: verify(r["url"], title_terms(r["organization"], r["title"], GENERIC)), rows))
     kept = []
     for row, (status, reason, final_url) in zip(rows, results):
         if status == "invalid":
