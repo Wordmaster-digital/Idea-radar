@@ -2,7 +2,6 @@
 from concurrent.futures import ThreadPoolExecutor
 from html.parser import HTMLParser
 import ipaddress
-import json
 import re
 import socket
 import unicodedata

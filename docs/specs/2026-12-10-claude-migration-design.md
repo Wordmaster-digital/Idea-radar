@@ -232,7 +232,7 @@ claude -p --output-format json --json-schema <schema>
 | 워크플로 | 실행 | 내용 |
 |---|---|---|
 | `tests.yml` | PR, `main` push | 세 패키지 테스트 |
-| `opportunity_radar.yml` | 매일 23:41 UTC, 수동 | Node·Claude Code(버전 고정)·Python·한글 글꼴 설치 → 테스트 → 상태 브랜치 읽기 → `python -m opportunity_radar` → 상태 커밋 → 보고서를 아티팩트로 30일 보관 |
+| `opportunity_radar.yml` | 매일 23:41 UTC, 수동 | Node·Claude Code(버전 고정)·Python·한글 글꼴 설치 → 테스트 → 상태 브랜치 읽기 → `python -m opportunity_radar` → 상태 커밋 |
 | `idea_radar.yml` | 매일 02:47 UTC, 수동 | 위와 같은 순서로 `python -m idea_radar`. 전환 기간에는 저장소 변수 `IDEA_LOCAL_ENABLED`가 `true`이면 예약 실행을 건너뜀 |
 
 | Secrets | 용도 |

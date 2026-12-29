@@ -1,7 +1,7 @@
 """Deterministic checks on the agent's postings: links, duplicates, deadlines, hard rules, ranking."""
 import re
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date, timedelta
+from datetime import timedelta
 
 from common import links, state
 from common.text import identity as text_identity, iso_date, title_terms

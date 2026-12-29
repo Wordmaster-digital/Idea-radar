@@ -72,11 +72,16 @@ class MarkdownTests(unittest.TestCase):
         data = results(improve=[item(notes=["서면 동의 권장"])],
                        caution=[item("주의", "unverified", cautions=["첫째 사유", "둘째 사유"])])
         text = render.markdown(data, [REMINDER], TODAY, {"turns": 9}, ["씽굿"])
-        for part in ("# 프로젝트 레이더 · 2027-01-04", "## 🟡 보완 후 제출 (1)", "### [가상 지도] 가상청 · 데이터 활용 공모전",
-                     "첫째 사유", "둘째 사유", "서면 동의 권장", "상금 100만 원", "타 공모전 수상작은 제외한다",
+        for part in ("# 프로젝트 레이더 · 2027-01-04", "## 보완 후 제출 (1)", "### [가상 지도] 가상청 · 데이터 활용 공모전",
+                     "- 주의: 첫째 사유", "- 주의: 둘째 사유", "- 참고: 서면 동의 권장", "상금 100만 원", "타 공모전 수상작은 제외한다",
                      "대학생 참가 가능", "접수 마감 2월 10일", "공공데이터를 활용함", "자동 수집 제한", "지난주 공모전",
                      "조사한 사이트: 씽굿", "자격 미달 3", "링크 오류 1"):
             self.assertIn(part, text)
+
+    def test_report_avoids_symbols_the_korean_font_cannot_draw(self):
+        data = results(ready=[item("막힘", "unverified")], caution=[item("주의", cautions=["사유"])])
+        text = render.markdown(data, [REMINDER], TODAY, {}, degraded="실패")
+        self.assertNotRegex(text, "[🟢🟡🔵⚠⏰]")
 
     def test_empty_fields_do_not_leave_blank_lines(self):
         row = item(rule_quotes=[], prize="", eligibility_note="", submission_format="", evidence_quote="",

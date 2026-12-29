@@ -85,8 +85,8 @@ def _details(row):
     lines = [f"### {_project(row)}{row['organizer']} · {row['title']}", "- " + " · ".join(filter(None, facts)),
              f"- 원문: {link(row['url'], row['url'])}"]
     if row["link_status"] != "verified":
-        lines.append(f"- ⚠ 원문 확인 필요: {row['link_reason']}")
-    lines += [f"- ⚠ {text}" for text in row["cautions"]] + [f"- 참고: {text}" for text in row["notes"]]
+        lines.append(f"- 주의: 원문 확인 필요, {row['link_reason']}")
+    lines += [f"- 주의: {text}" for text in row["cautions"]] + [f"- 참고: {text}" for text in row["notes"]]
     work = " ".join(f"{number}) {task}" for number, task in enumerate(plan["work"], 1))
     named = [("활용 방향", plan["angle"]), ("재활용 자산", ", ".join(plan["reuse"])),
              (f"보완 작업(약 {plan['effort_days']}일)", work), ("제출 형식", row["submission_format"]),
@@ -98,10 +98,11 @@ def _details(row):
 
 def markdown(results, reminders, today, usage, searched=(), degraded=None, leads=()):
     buckets = results["buckets"]
+    names = {bucket: label.split(" ", 1)[1] for bucket, label in LABELS.items()}  # The PDF font has no emoji.
     lines = [f"# 프로젝트 레이더 · {today.isoformat()}"]
     if degraded:
-        lines.append("⚠ " + degraded)
-    lines += ["## 요약", "- " + " · ".join(f"{LABELS[bucket]} {len(buckets[bucket])}건" for bucket in BUCKETS)]
+        lines.append("주의: " + degraded)
+    lines += ["## 요약", "- " + " · ".join(f"{names[bucket]} {len(buckets[bucket])}건" for bucket in BUCKETS)]
     removed = ", ".join(f"{DROPPED[key]} {count}" for key, count in results["dropped"].items() if count)
     if removed:
         lines.append("- 뺀 항목: " + removed)
@@ -110,10 +111,10 @@ def markdown(results, reminders, today, usage, searched=(), degraded=None, leads
     if usage:
         lines.append("- 에이전트: " + " ".join(f"{key}={value}" for key, value in usage.items() if value is not None))
     if reminders:
-        lines += ["## ⏰ 마감 임박 (이전 추천)"] + ["- " + _line(row)[2:] for row in reminders]
+        lines += ["## 마감 임박 (이전 추천)"] + ["- " + _line(row)[2:] for row in reminders]
     for bucket in BUCKETS:
         if buckets[bucket]:
-            lines.append(f"## {LABELS[bucket]} ({len(buckets[bucket])})")
+            lines.append(f"## {names[bucket]} ({len(buckets[bucket])})")
             for row in buckets[bucket]:
                 lines += _details(row)
     if leads:
