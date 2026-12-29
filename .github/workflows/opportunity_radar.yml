@@ -69,9 +69,15 @@ jobs:
           cd _state
           git add -A
           if git diff --cached --quiet; then exit 0; fi
-          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -q -m "state: opportunity $(TZ=Asia/Seoul date +%F)"
-          git push -q origin HEAD:refs/heads/bot-state
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -q -m "state: opportunity $(TZ=Asia/Seoul date +%F)"
+          # The other radar may have pushed meanwhile. Each radar writes only its own file.
+          git push -q origin HEAD:refs/heads/bot-state || {
+            git fetch -q origin bot-state
+            git rebase -q FETCH_HEAD
+            git push -q origin HEAD:refs/heads/bot-state
+          }
 
       - name: Keep scheduled workflows active
         if: success() && github.ref == 'refs/heads/main'
@@ -81,11 +87,3 @@ jobs:
               commit -q --allow-empty -m "chore: 예약 실행 유지 $(TZ=Asia/Seoul date +%F)"
             git push -q origin HEAD:main || echo "main이 앞서 있어 이번 달 유지 커밋을 건너뜁니다"
           fi
-
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: opportunity-reports
-          path: reports/
-          retention-days: 30
-          if-no-files-found: ignore

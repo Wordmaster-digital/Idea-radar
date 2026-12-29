@@ -159,3 +159,26 @@ PR과 main 변경 시 Windows/Linux의 Python 3.11/3.12에서 테스트한다. �
 로컬 미리보기(발송·기록 변경 없음):
 
     python -m opportunity_radar --dry-run --profile opportunity_radar/profile.example.json
+
+## 프로젝트 레이더
+
+매주 월요일 08:17(KST)에 GitHub Actions가 Claude 에이전트를 실행해, 이미 만든 프로젝트를 재활용하거나 보완해서 낼 수 있는 공모전·해커톤·지원사업·대외활동을 찾아 디스코드로 보냅니다. 아침 실행이 누락되거나 실패하면 14:47에 한 번 더 시도합니다.
+
+- 에이전트는 공고마다 요강을 읽어 응모 자격, 기수상작·중복 응모 제한, 저작권 귀속을 확인하고, 재활용할 자산과 보완 작업을 정리합니다.
+- 코드는 링크·마감·중복을 검사하고, 카드의 수상 이력·권리 상태와 어긋나는 공모전을 ⚠로 내립니다.
+- 결과는 🟢 바로 제출 / 🟡 보완 후 제출 / 🔵 자산 재활용 / ⚠ 규정 확인으로 나뉘고 PDF가 함께 옵니다. 보낸 공고는 마감이 7일 안으로 다가오면 한 번 더 알립니다.
+
+| Secrets·변수 | 용도 |
+|---|---|
+| `CLAUDE_CODE_OAUTH_TOKEN` | 기회 레이더와 함께 씀 |
+| `PROJECT_PORTFOLIO_JSON` | 프로젝트 카드. 형식은 `project_radar/portfolio.example.json` |
+| `PROJECT_DISCORD_WEBHOOK_URL` 또는 `DISCORD_WEBHOOK_URL` | 발송 채널 |
+| 변수 `PROJECT_MODEL` | 선택. 에이전트 모델 |
+
+카드의 `award`와 `transfer`를 `확인 안 됨`으로 두면 ⚠가 늘어납니다. 사실을 확인하는 대로 고치면 됩니다. 찾는 방법을 바꾸려면 `project_radar/prompt.md`를 고칩니다.
+
+이 저장소는 공개 상태이므로 프로젝트 내용은 로그, 아티팩트, `bot-state` 브랜치에 남기지 않습니다. PDF는 디스코드로만 보냅니다.
+
+로컬 미리보기(발송·기록 변경 없음):
+
+    python -m project_radar --dry-run --portfolio project_radar/portfolio.example.json
