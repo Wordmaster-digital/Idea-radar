@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "applicant": {
+    "status": "대학생 2학년 (2029-02 졸업 예정)",
+    "youth": true,
+    "regions": ["대전"],
+    "team_ok": true
+  },
+  "projects": [
+    {
+      "id": "sample-app",
+      "name": "가상 산책 지도",
+      "summary": "공공데이터로 그늘이 많은 산책길을 추천하는 웹앱",
+      "fields": ["공공데이터", "웹앱", "생활 안전"],
+      "form": "웹앱",
+      "stack": ["JavaScript", "공공데이터 API"],
+      "assets": ["작동하는 웹앱 시제품", "가로수 위치 가공 데이터", "사용자 인터뷰 5건"],
+      "history": [
+        {"event": "가상대학교 아이디어 대회", "result": "예선 탈락", "award": "없음", "date": "2026-05"}
+      ],
+      "rights": {"owner": "개인", "team_consent": "해당 없음", "transfer": "없음", "notes": ""},
+      "status": "시제품 완성, 정식 배포 전"
+    },
+    {
+      "id": "sample-game",
+      "name": "가상 분리배출 게임",
+      "summary": "분리배출 규칙을 배우는 교육용 퍼즐 게임",
+      "fields": ["교육", "게임", "환경"],
+      "form": "PC 게임",
+      "stack": ["Godot"],
+      "assets": ["실행 가능한 게임 빌드", "캐릭터 그림", "발표 자료"],
+      "history": [
+        {"event": "가상시 해커톤", "result": "확인 안 됨", "award": "확인 안 됨", "date": "2026-08"}
+      ],
+      "rights": {"owner": "팀", "team_consent": "구두 동의", "transfer": "없음", "notes": "4인 팀 작품"},
+      "status": "해커톤 제출 버전 완성"
+    }
+  ]
+}
