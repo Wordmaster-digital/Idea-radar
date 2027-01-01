@@ -1,5 +1,11 @@
 {
- "deliveries": {},
+ "deliveries": {
+  "weekly": {
+   "date": "2027-01-02",
+   "message_id": "1588590130862620672"
+  }
+ },
+ "recent": [],
  "seen": {},
  "version": 1,
  "watch": {}
