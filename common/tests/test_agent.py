@@ -82,6 +82,21 @@ class AgentTests(unittest.TestCase):
         with patch.dict(os.environ, {"CLAUDE_CODE_OAUTH_TOKEN": ""}):
             self.assert_error(Runner(completed(SUCCESS)), agent.AuthError)
 
+    def test_line_breaks_from_a_wrapped_terminal_are_removed(self):
+        runner = Runner(completed(SUCCESS))
+        with patch.dict(os.environ, {"CLAUDE_CODE_OAUTH_TOKEN": "sk-ant-\r\noat01 -x\n"}):
+            self.call(runner)
+        self.assertEqual(runner.calls[0][1]["env"]["CLAUDE_CODE_OAUTH_TOKEN"], "sk-ant-oat01-x")
+
+    def test_auth_error_says_when_the_token_looks_cut(self):
+        rejected = {"type": "result", "subtype": "success", "is_error": True, "api_error_status": 401, "result": "x"}
+        for token, expected in (("sk-ant-oat01-" + "A" * 95, "다시 발급"), ("sk-ant-oat01-" + "A" * 40, "잘렸거나")):
+            with patch.dict(os.environ, {"CLAUDE_CODE_OAUTH_TOKEN": token}):
+                with self.assertRaises(agent.AuthError) as caught:
+                    self.call(Runner(completed(rejected, code=1)))
+            self.assertIn(expected, str(caught.exception))
+            self.assertNotIn("AAAA", str(caught.exception))
+
     def test_result_errors_are_classified(self):
         failed = {**SUCCESS, "is_error": True, "structured_output": None}
         cases = [({**failed, "api_error_status": 401}, agent.AuthError),
