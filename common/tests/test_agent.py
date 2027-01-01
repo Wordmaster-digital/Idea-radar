@@ -97,6 +97,16 @@ class AgentTests(unittest.TestCase):
             self.assertIn(expected, str(caught.exception))
             self.assertNotIn("AAAA", str(caught.exception))
 
+    def test_auth_error_carries_the_reason_without_the_token(self):
+        secret = "sk-ant-oat01-" + "A" * 95
+        rejected = {"type": "result", "subtype": "success", "is_error": True, "api_error_status": 401,
+                    "result": f"API Error: 401 OAuth access token is invalid. {secret}"}
+        with patch.dict(os.environ, {"CLAUDE_CODE_OAUTH_TOKEN": secret}):
+            with self.assertRaises(agent.AuthError) as caught:
+                self.call(Runner(completed(rejected, code=1)))
+        self.assertIn("401 OAuth access token is invalid", str(caught.exception))
+        self.assertNotIn("sk-ant", str(caught.exception))
+
     def test_result_errors_are_classified(self):
         failed = {**SUCCESS, "is_error": True, "structured_output": None}
         cases = [({**failed, "api_error_status": 401}, agent.AuthError),

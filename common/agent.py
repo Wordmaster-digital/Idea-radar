@@ -80,7 +80,8 @@ def parse(result, label):
         return output, summary
     status, message = data.get("api_error_status"), str(data.get("result") or "")
     if status in (401, 403) or _has(message, AUTH_HINTS):
-        raise AuthError(AUTH_MESSAGE)
+        reason = re.sub(r"sk-ant-[\w-]+", "[가림]", " ".join(message.split()))[:160]
+        raise AuthError(f"{AUTH_MESSAGE} (응답: {reason or status})")
     if status == 429 or _has(message, LIMIT_HINTS):
         raise LimitError(LIMIT_MESSAGE)
     if data.get("subtype") == "error_max_turns":
@@ -123,4 +124,4 @@ def run(prompt_path, inputs, schema, *, tools=(), max_turns, effort="medium", mo
     except AuthError:
         if TOKEN_SHAPE.fullmatch(token()):
             raise
-        raise AuthError(CUT_MESSAGE) from None
+        raise AuthError(f"{CUT_MESSAGE} (지금 {len(token())}자)") from None
