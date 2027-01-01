@@ -2,11 +2,50 @@
  "deliveries": {
   "weekly": {
    "date": "2027-01-02",
-   "message_id": "1588590130862620672"
+   "message_id": "1588602702819102763"
   }
  },
- "recent": [],
- "seen": {},
+ "recent": [
+  "한경국립대학교·충북대학교·부산대학교(청년장애인 창업공유대학 12개 대학 주관) · 2027 제6회 전국 장애·非장애 대학(원)생 창업경진대회",
+  "밝은성모안과의원 · 폰트 출시 기념 '당신의 ㅅㅁ은 무엇인가요?' 디자인 공모전",
+  "롯데지주 · LOTTE Design Challenge 2027",
+  "컴투스 · 제3회 컴투스 글로벌 게임개발 공모전 '컴:온'"
+ ],
+ "seen": {
+  "256b855c842a2e8f863843fe": "2027-01-02",
+  "4db902b00cfdee4d3f95efa1": "2027-01-02",
+  "9ddd7814442391e900731f00": "2027-01-02",
+  "e67a173d058210fbb840521b": "2027-01-02"
+ },
  "version": 1,
- "watch": {}
+ "watch": {
+  "256b855c842a2e8f863843fe": {
+   "deadline": "2027-02-03",
+   "organizer": "롯데지주",
+   "reminded": false,
+   "title": "LOTTE Design Challenge 2027",
+   "url": "https://www.lottedesignchallenge.com/"
+  },
+  "4db902b00cfdee4d3f95efa1": {
+   "deadline": "2027-01-22",
+   "organizer": "밝은성모안과의원",
+   "reminded": false,
+   "title": "폰트 출시 기념 '당신의 ㅅㅁ은 무엇인가요?' 디자인 공모전",
+   "url": "https://www.oklasik.com/font/"
+  },
+  "9ddd7814442391e900731f00": {
+   "deadline": "2027-02-25",
+   "organizer": "컴투스",
+   "reminded": false,
+   "title": "제3회 컴투스 글로벌 게임개발 공모전 '컴:온'",
+   "url": "https://contest.com2us.com/gamecontest/guide"
+  },
+  "e67a173d058210fbb840521b": {
+   "deadline": "2027-01-10",
+   "organizer": "한경국립대학교·충북대학교·부산대학교(청년장애인 창업공유대학 12개 대학 주관)",
+   "reminded": false,
+   "title": "2027 제6회 전국 장애·非장애 대학(원)생 창업경진대회",
+   "url": "https://www.contestkorea.com/sub/view.php?int_gbn=1&Txt_bcode=031410001&str_no=202612040007"
+  }
+ }
 }
