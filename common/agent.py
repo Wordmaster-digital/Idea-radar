@@ -1,6 +1,7 @@
 """Run Claude Code headless as a bounded research agent. Subscription authentication only."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -20,6 +21,9 @@ TASK = "표준 입력으로 받은 JSON을 시스템 지시문에 따라 처리�
 AUTH_HINTS = ("oauth", "unauthorized", "authentication", "invalid api key", "/login", "not logged in")
 LIMIT_HINTS = ("usage limit", "rate limit", "limit reached")
 AUTH_MESSAGE = "구독 토큰 인증 실패: claude setup-token으로 다시 발급해 Secrets를 갱신해야 합니다"
+CUT_MESSAGE = ("CLAUDE_CODE_OAUTH_TOKEN이 잘렸거나 다른 값입니다: sk-ant-oat로 시작하는 토큰 전체를 "
+               "Secrets에 다시 등록해야 합니다")
+TOKEN_SHAPE = re.compile(r"sk-ant-oat\d+-[\w-]{80,}")
 LIMIT_MESSAGE = "구독 사용량 한도에 걸려 AI 탐색을 건너뛰었습니다"
 
 
@@ -39,8 +43,14 @@ def executable():
     return os.environ.get("CLAUDE_BIN", "").strip() or shutil.which("claude")
 
 
+def token():
+    """A terminal wraps the long token, so copies often carry line breaks. A token never contains spaces."""
+    return "".join(os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").split())
+
+
 def child_env():
-    return {key: value for key, value in os.environ.items() if key.upper() in ENV_ALLOW}
+    env = {key: value for key, value in os.environ.items() if key.upper() in ENV_ALLOW}
+    return {**env, "CLAUDE_CODE_OAUTH_TOKEN": token()}
 
 
 def _has(text, hints):
@@ -70,7 +80,8 @@ def parse(result, label):
         return output, summary
     status, message = data.get("api_error_status"), str(data.get("result") or "")
     if status in (401, 403) or _has(message, AUTH_HINTS):
-        raise AuthError(AUTH_MESSAGE)
+        reason = re.sub(r"sk-ant-[\w-]+", "[가림]", " ".join(message.split()))[:160]
+        raise AuthError(f"{AUTH_MESSAGE} (응답: {reason or status})")
     if status == 429 or _has(message, LIMIT_HINTS):
         raise LimitError(LIMIT_MESSAGE)
     if data.get("subtype") == "error_max_turns":
@@ -83,7 +94,7 @@ def run(prompt_path, inputs, schema, *, tools=(), max_turns, effort="medium", mo
     tools = tuple(tools)
     if any(tool not in ALLOWED_TOOLS for tool in tools):
         raise ValueError("허용되지 않은 도구: " + ", ".join(t for t in tools if t not in ALLOWED_TOOLS))
-    if not os.environ.get("CLAUDE_CODE_OAUTH_TOKEN", "").strip():
+    if not token():
         raise AuthError("CLAUDE_CODE_OAUTH_TOKEN이 없습니다: claude setup-token으로 발급해 Secrets에 등록해야 합니다")
     binary = executable()
     if not binary:
@@ -108,4 +119,9 @@ def run(prompt_path, inputs, schema, *, tools=(), max_turns, effort="medium", mo
             raise AgentError("에이전트 응답 시간이 초과됐습니다") from None
         except OSError:
             raise AgentError("Claude Code를 실행할 수 없습니다") from None
-    return parse(result, label)
+    try:
+        return parse(result, label)
+    except AuthError:
+        if TOKEN_SHAPE.fullmatch(token()):
+            raise
+        raise AuthError(f"{CUT_MESSAGE} (지금 {len(token())}자)") from None
