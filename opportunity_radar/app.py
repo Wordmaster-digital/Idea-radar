@@ -12,7 +12,9 @@ from . import profile as profiles
 KST = timezone(timedelta(hours=9))
 PROMPT = Path(__file__).with_name("prompt.md")
 TTL_DAYS = 60
-MAX_TURNS = 60
+MAX_TURNS = 120
+MIN_TURNS = 15  # Real research takes 50 steps or more; runs that gave up early took 4 to 7.
+TIMEOUT = 1500
 USERNAME = "기회 레이더"
 
 
@@ -47,7 +49,8 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
         degraded, usage, postings = None, {}, []
         try:
             output, usage = agent_run(PROMPT, payload, schema.OUTPUT, tools=agent.ALLOWED_TOOLS,
-                                      max_turns=MAX_TURNS, effort="medium",
+                                      max_turns=MAX_TURNS, min_turns=MIN_TURNS, effort="high",
+                                      timeout=TIMEOUT,
                                       model=os.environ.get("OPPORTUNITY_MODEL", "").strip() or None,
                                       label="opportunity")
             postings = output.get("postings", [])
@@ -57,7 +60,7 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
         leads = payload["news_leads"] if degraded else []
         text = render.markdown(results, today, usage, degraded, leads)
         attachment = report.write(Path(args.out) / f"{today.isoformat()}_opportunity", text, USERNAME)
-        activity_text = render.activities_message(results, today)
+        activity_text = render.activities_message(results, today, degraded)
         career_text, embeds = render.career_message(results, today, degraded, leads)
         if args.dry_run:
             print(activity_text, career_text, sep="\n\n")
@@ -72,7 +75,10 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
         try:
             for group in pending:
                 rows, deliver = deliveries[group]
-                state.record_delivery(saved, group, today, deliver())
+                message_id = deliver()
+                if degraded:  # Leave the day open, so a manual run can try again.
+                    continue
+                state.record_delivery(saved, group, today, message_id)
                 state.mark(saved, [row["id"] for row in rows], today)
                 saved["recent"] = ([checks.label(row) for row in rows] + list(saved.get("recent", [])))[:200]
         finally:

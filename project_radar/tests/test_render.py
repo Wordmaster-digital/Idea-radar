@@ -52,8 +52,10 @@ class MessageTests(unittest.TestCase):
 
     def test_empty_week(self):
         content, embeds = render.message(results(), [], TODAY)
-        self.assertIn("이번 주에 새로 찾은 공모전이 없습니다", content)
+        self.assertIn("찾은 후보 6건을 모두 제외했습니다 (이미 보냄 2, 링크 오류 1, 자격 미달 3)", content)
         self.assertEqual(embeds, [])
+        nothing = {**results(), "dropped": dict.fromkeys(DROPPED, 0)}
+        self.assertIn("이번 주에 새로 찾은 공모전이 없습니다", render.message(nothing, [], TODAY)[0])
 
     def test_degraded_shows_reason_reminders_and_leads(self):
         lead = {"title": "[가상] 공모전 개최", "url": "https://news.example/1", "outlet": "가상일보"}

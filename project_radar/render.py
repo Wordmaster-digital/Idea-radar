@@ -52,6 +52,10 @@ def _embeds(cards):
     return [{"title": "이번 주 추천", "color": COLOR, "fields": fields}] if fields else []
 
 
+def _removed(results):
+    return ", ".join(f"{DROPPED[key]} {count}" for key, count in results["dropped"].items() if count)
+
+
 def message(results, reminders, today, degraded=None, leads=()):
     buckets = results["buckets"]
     submit = buckets["ready"] + buckets["improve"]
@@ -63,6 +67,8 @@ def message(results, reminders, today, degraded=None, leads=()):
         lines.append("⚠ " + degraded)
     elif any(buckets.values()):
         lines.append(" · ".join(f"{LABELS[bucket]} {len(buckets[bucket])}" for bucket in BUCKETS))
+    elif _removed(results):
+        lines.append(f"찾은 후보 {sum(results['dropped'].values())}건을 모두 제외했습니다 ({_removed(results)}).")
     else:
         lines.append("이번 주에 새로 찾은 공모전이 없습니다.")
     lines += _section("⏰ 마감 임박 (이전 추천)", reminders, lambda row: "")
@@ -103,7 +109,7 @@ def markdown(results, reminders, today, usage, searched=(), degraded=None, leads
     if degraded:
         lines.append("주의: " + degraded)
     lines += ["## 요약", "- " + " · ".join(f"{names[bucket]} {len(buckets[bucket])}건" for bucket in BUCKETS)]
-    removed = ", ".join(f"{DROPPED[key]} {count}" for key, count in results["dropped"].items() if count)
+    removed = _removed(results)
     if removed:
         lines.append("- 뺀 항목: " + removed)
     if searched:
