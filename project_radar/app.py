@@ -13,7 +13,8 @@ KST = timezone(timedelta(hours=9))
 PROMPT = Path(__file__).with_name("prompt.md")
 GROUP = "weekly"
 TTL_DAYS = 120
-MAX_TURNS = 70
+MAX_TURNS = 120
+MIN_TURNS = 15  # Real research takes 50 steps or more; runs that gave up early took 4 to 7.
 TIMEOUT = 1500
 USERNAME = "프로젝트 레이더"
 
@@ -54,7 +55,7 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
         degraded, usage, output = None, {}, {}
         try:
             output, usage = agent_run(PROMPT, payload, schema.OUTPUT, tools=agent.ALLOWED_TOOLS,
-                                      max_turns=MAX_TURNS, effort="medium", timeout=TIMEOUT,
+                                      max_turns=MAX_TURNS, min_turns=MIN_TURNS, effort="high", timeout=TIMEOUT,
                                       model=os.environ.get("PROJECT_MODEL", "").strip() or None, label="project")
         except agent.AgentError as error:
             degraded = str(error)

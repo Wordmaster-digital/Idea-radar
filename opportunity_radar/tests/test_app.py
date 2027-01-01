@@ -31,10 +31,11 @@ OUTPUT = {"postings": [posting("career", "가상공사"), posting("activity", "�
 
 class Fakes:
     def __init__(self, error=None, fail_on=None):
-        self.error, self.fail_on, self.agent_calls, self.sent = error, fail_on, 0, []
+        self.error, self.fail_on, self.agent_calls, self.sent, self.options = error, fail_on, 0, [], {}
 
     def agent_run(self, *args, **kwargs):
         self.agent_calls += 1
+        self.options = kwargs
         if self.error:
             raise self.error
         return OUTPUT, {"turns": 9}
@@ -103,6 +104,18 @@ class AppTests(unittest.TestCase):
         fakes = Fakes(error=agent.AuthError(agent.AUTH_MESSAGE))
         self.assertEqual(self.run_app(fakes), 0)
         self.assertIn("다시 발급", fakes.sent[1][0])
+
+    def test_unfinished_research_is_reported_and_leaves_the_day_open(self):
+        fakes = Fakes(error=agent.AgentError("AI가 조사를 마치지 않고 끝냈습니다"))
+        self.assertEqual(self.run_app(fakes), 0)
+        self.assertTrue(all("조사를 마치지 않고" in content for content, _ in fakes.sent))
+        self.assertFalse(any("새로 찾은" in content for content, _ in fakes.sent))
+        self.assertEqual(self.saved()["deliveries"], {})
+        again = Fakes()
+        self.run_app(again)
+        self.assertEqual(len(again.sent), 2)
+        options = again.options
+        self.assertEqual((options["min_turns"], options["max_turns"], options["effort"]), (15, 120, "high"))
 
     def test_missing_webhook_or_profile_fails(self):
         for key in ("DISCORD_WEBHOOK_URL", "OPPORTUNITY_PROFILE_JSON"):

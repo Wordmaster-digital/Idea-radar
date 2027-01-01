@@ -57,10 +57,12 @@ def career_message(results, today, degraded=None, leads=()):
     return fit_content(lines), ([_card_embed(cards)] if cards else [])
 
 
-def activities_message(results, today):
+def activities_message(results, today, degraded=None):
     rows = results["activities"]
     lines = [f"🧭 기회 레이더 · 공모전·대외활동 · {today.isoformat()}", f"{len(rows)}건"]
-    if not rows:
+    if degraded:
+        lines.append("⚠ " + degraded)
+    elif not rows:
         lines.append("오늘 새로 찾은 공모전·대외활동이 없습니다.")
     lines += [f"· {_link(r)} · 마감 {_deadline(r)} — {_cut(r['fit_reason'], 100)}" for r in rows[:15]]
     return fit_content(lines)

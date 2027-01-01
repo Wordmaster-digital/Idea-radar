@@ -107,6 +107,13 @@ class AgentTests(unittest.TestCase):
         self.assertIn("401 OAuth access token is invalid", str(caught.exception))
         self.assertNotIn("sk-ant", str(caught.exception))
 
+    def test_a_run_that_stops_before_researching_is_an_error(self):
+        with self.assertRaises(agent.AgentError) as caught:
+            self.call(Runner(completed({**SUCCESS, "num_turns": 2})), min_turns=6)
+        self.assertIn("조사를 마치지 않고", str(caught.exception))
+        output, _ = self.call(Runner(completed(SUCCESS)), min_turns=6)
+        self.assertEqual(output, {"items": [1]})
+
     def test_result_errors_are_classified(self):
         failed = {**SUCCESS, "is_error": True, "structured_output": None}
         cases = [({**failed, "api_error_status": 401}, agent.AuthError),

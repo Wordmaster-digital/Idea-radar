@@ -96,6 +96,17 @@ class AppTests(unittest.TestCase):
         self.assertEqual(len(fakes.sent), 1)
         self.assertEqual(fakes.agent_calls[0][0]["already_sent"], ["가상청 · 데이터 활용 공모전"])
 
+    def test_unfinished_research_is_reported_and_leaves_the_week_open(self):
+        fakes = Fakes(error=agent.AgentError("AI가 조사를 마치지 않고 끝냈습니다"))
+        self.run_app(fakes)
+        self.assertNotIn("새로 찾은 공모전이 없습니다", fakes.sent[0][0])
+        self.assertEqual(self.saved()["deliveries"], {})
+        again = Fakes()
+        self.run_app(again)
+        self.assertEqual(len(again.sent), 1)
+        options = again.agent_calls[0][1]
+        self.assertEqual((options["min_turns"], options["max_turns"], options["effort"]), (15, 120, "high"))
+
     def test_next_week_runs_and_reminds_once(self):
         self.run_app(Fakes())
         fakes = Fakes(rows=[opportunity(title="새 디자인 공모전", project_id="sample-app")])
