@@ -26,7 +26,8 @@ class SchemaTests(unittest.TestCase):
     def test_bucket_enum_matches_constants(self):
         posting = schema.OUTPUT["properties"]["postings"]["items"]
         self.assertEqual(posting["properties"]["bucket"]["enum"], list(schema.BUCKETS))
+        self.assertEqual(posting["properties"]["kind"]["enum"], list(schema.KINDS))
 
     def test_prompt_states_the_rules(self):
-        for word in schema.BUCKETS + ("우대", "already_sent", "중국어(번체) 필수", "evidence_quote"):
+        for word in schema.BUCKETS + schema.KINDS + ("인턴, 일자리, 아르바이트", "우대", "already_sent", "중국어(번체) 필수", "evidence_quote"):
             self.assertIn(word, PROMPT)

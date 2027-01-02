@@ -39,5 +39,14 @@ class ProfileTests(unittest.TestCase):
             profile.validate(broken)
         self.assertIn("education.majors", str(caught.exception))
 
+    def test_support_is_optional_but_checked(self):
+        without = {key: value for key, value in self.data.items() if key != "support"}
+        profile.validate(without)
+        profile.validate({**without, "support": {"residence": "가상시"}})
+        with self.assertRaises(RuntimeError) as caught:
+            profile.validate({**without, "support": {"gpa": 3.5, "birth_year": "2004"}})
+        self.assertIn("support.gpa, support.birth_year", str(caught.exception))
+        self.assertNotIn("3.5", str(caught.exception))
+
     def test_graduation_date(self):
         self.assertEqual(profile.graduation(self.data), date(2028, 2, 1))

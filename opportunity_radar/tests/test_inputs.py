@@ -22,24 +22,26 @@ def boom(url):
 
 
 class InputsTests(unittest.TestCase):
-    def test_sites_merge_job_sites_and_sources_without_duplicates(self):
+    def test_sites_cover_support_and_activities_but_not_jobs(self):
         rows = inputs.sites()
         names = [r["name"] for r in rows]
-        self.assertIn("잡알리오", names)
-        self.assertIn("링커리어 공모전", names)
+        for name in ("한국장학재단", "온통청년", "링커리어 대외활동", "1365 자원봉사포털"):
+            self.assertIn(name, names)
+        for name in ("잡알리오", "나라일터", "링커리어 인턴", "사람인"):
+            self.assertNotIn(name, names)
         self.assertEqual(len({r["url"] for r in rows}), len(rows))
 
     def test_news_strips_outlet_filters_old_and_dedupes(self):
-        leads = inputs.news(NOW, fetcher=fetch_rss, queries=["q1", "q2"])
-        self.assertEqual([lead["title"] for lead in leads], ["가상공사 체험형 인턴 모집"])
+        leads = inputs.news(NOW, fetcher=fetch_rss, queries={"support": ["q1"], "activities": ["q2"]})
+        self.assertEqual([(lead["title"], lead["group"]) for lead in leads], [("가상공사 체험형 인턴 모집", "support")])
         self.assertEqual(leads[0]["published"], "2026-12-09")
 
     def test_news_survives_fetch_failure(self):
-        self.assertEqual(inputs.news(NOW, fetcher=boom, queries=["q"]), [])
+        self.assertEqual(inputs.news(NOW, fetcher=boom, queries={"support": ["q"]}), [])
 
     def test_build_contains_everything_the_agent_needs(self):
         payload = inputs.build({"version": 2}, {"recent": ["가상공사 · 인턴"]}, NOW, fetcher=fetch_rss)
         self.assertEqual(payload["today"], "2026-12-10")
         self.assertEqual(payload["already_sent"], ["가상공사 · 인턴"])
-        self.assertEqual(payload["limits"], {"max_postings": 40, "max_activities": 15})
+        self.assertEqual(payload["limits"], {"max_postings": 40, "max_support": 15, "max_activities": 25})
         self.assertTrue(payload["sites"] and payload["news_leads"])

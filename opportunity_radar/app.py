@@ -35,13 +35,13 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
     args = parse_args(argv)
     now = now or datetime.now(KST)
     today = now.date()
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
     try:
-        webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
         if not args.dry_run and not webhook:
             raise RuntimeError("DISCORD_WEBHOOK_URL이 설정되지 않았습니다")
         profile = profiles.load(args.profile)
         saved = state.load(args.state, today, TTL_DAYS)
-        pending = [g for g in ("activities", "career") if args.force or not state.delivered(saved, g, today)]
+        pending = [g for g in schema.GROUPS if args.force or not state.delivered(saved, g, today)]
         if not pending:
             print("오늘의 기회 레이더는 이미 발송했습니다")
             return 0
@@ -60,26 +60,26 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
         leads = payload["news_leads"] if degraded else []
         text = render.markdown(results, today, usage, degraded, leads)
         attachment = report.write(Path(args.out) / f"{today.isoformat()}_opportunity", text, USERNAME)
-        activity_text = render.activities_message(results, today, degraded)
-        career_text, embeds = render.career_message(results, today, degraded, leads)
+        opened = {group: checks.opened(saved, group, today) for group in schema.GROUPS}
+        messages = {group: render.message(group, results, today, degraded, leads, opened[group]) for group in schema.GROUPS}
         if args.dry_run:
-            print(activity_text, career_text, sep="\n\n")
-            print(f"[미리보기] 추천 카드 {len(embeds[0]['fields']) if embeds else 0}개 · 첨부 {attachment}")
+            print(*(text for text, _ in messages.values()), sep="\n\n")
+            count = sum(len(embed["fields"]) for _, embeds in messages.values() for embed in embeds)
+            print(f"[미리보기] 추천 카드 {count}개 · 첨부 {attachment}")
             return 0
-        career_rows = [row for bucket in schema.BUCKETS for row in results["career"][bucket]]
-        deliveries = {
-            "activities": (results["activities"], lambda: send(webhook, activity_text, username=USERNAME)),
-            "career": (career_rows, lambda: send(webhook, career_text, attachment=attachment,
-                                                 embeds=embeds, username=USERNAME)),
-        }
+        last = pending[-1]  # The PDF covers every group, so it goes out once, with the last message.
         try:
             for group in pending:
-                rows, deliver = deliveries[group]
-                message_id = deliver()
+                content, embeds = messages[group]
+                rows = checks.rows_of(results["groups"][group])
+                message_id = send(webhook, content, attachment=attachment if group == last else None,
+                                  embeds=embeds, username=USERNAME)
                 if degraded:  # Leave the day open, so a manual run can try again.
                     continue
                 state.record_delivery(saved, group, today, message_id)
                 state.mark(saved, [row["id"] for row in rows], today)
+                checks.forget_openings(saved, group, today)
+                checks.remember_openings(saved, group, rows, today)
                 saved["recent"] = ([checks.label(row) for row in rows] + list(saved.get("recent", [])))[:200]
         finally:
             state.save(args.state, saved)
@@ -87,4 +87,9 @@ def main(argv=None, *, now=None, agent_run=agent.run, verify=links.verify, send=
         return 0
     except (RuntimeError, ValueError, OSError) as error:
         print("기회 레이더 실행 실패: " + str(error), file=sys.stderr)
+        if webhook and not args.dry_run:  # Silence looks the same as "nothing new", so say that the run failed.
+            try:
+                send(webhook, f"⚠ 기회 레이더가 오늘 실행되지 못했습니다: {error}"[:1900], username=USERNAME)
+            except (RuntimeError, ValueError, OSError):
+                pass
         return 1

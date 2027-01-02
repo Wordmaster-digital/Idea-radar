@@ -44,13 +44,26 @@ jobs:
           python -m unittest discover -s common/tests -t . -v
           python -m unittest discover -s opportunity_radar/tests -t . -v
 
+      # This repository is public and the sent list can reveal where the user lives, so it is stored encrypted.
       - name: Load delivery state
+        env:
+          STATE_KEY: ${{ secrets.OPPORTUNITY_DISCORD_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_URL }}
         run: |
           if git fetch --depth=1 origin bot-state; then
             git worktree add --detach _state FETCH_HEAD
           else
             git worktree add --detach _state HEAD
             git -C _state switch --orphan bot-state
+          fi
+          state="$RUNNER_TEMP/opportunity.json"
+          if [ -f _state/opportunity.enc ]; then
+            openssl enc -d -aes-256-cbc -pbkdf2 -pass env:STATE_KEY -in _state/opportunity.enc -out "$state" \
+              && python -m json.tool "$state" > /dev/null || {
+              echo "::warning::발송 기록을 풀지 못해 새로 시작합니다. 디스코드 웹훅 주소를 바꾸면 한 번 이렇게 됩니다"
+              rm -f "$state"
+            }
+          elif [ -f _state/opportunity.json ]; then
+            cp _state/opportunity.json "$state"
           fi
 
       - name: Run opportunity radar
@@ -61,11 +74,17 @@ jobs:
           OPPORTUNITY_MODEL: ${{ vars.OPPORTUNITY_MODEL }}
           REPORT_FONT: /usr/share/fonts/truetype/nanum/NanumGothic.ttf
           PYTHONUTF8: "1"
-        run: python -m opportunity_radar --state _state/opportunity.json --out reports ${{ inputs.force && '--force' || '' }}
+        run: python -m opportunity_radar --state "$RUNNER_TEMP/opportunity.json" --out reports ${{ inputs.force && '--force' || '' }}
 
       - name: Save delivery state
         if: always()
+        env:
+          STATE_KEY: ${{ secrets.OPPORTUNITY_DISCORD_WEBHOOK_URL || secrets.DISCORD_WEBHOOK_URL }}
         run: |
+          state="$RUNNER_TEMP/opportunity.json"
+          if [ ! -d _state ] || [ ! -f "$state" ]; then exit 0; fi
+          openssl enc -aes-256-cbc -pbkdf2 -pass env:STATE_KEY -in "$state" -out _state/opportunity.enc
+          rm -f _state/opportunity.json
           cd _state
           git add -A
           if git diff --cached --quiet; then exit 0; fi

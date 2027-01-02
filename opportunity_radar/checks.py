@@ -6,7 +6,7 @@ from datetime import timedelta
 from common import links, state
 from common.text import identity as text_identity, iso_date, title_terms
 from . import profile as profiles
-from .schema import BUCKETS
+from .schema import BUCKETS, GROUPS, KINDS
 
 RANK = {bucket: index for index, bucket in enumerate(BUCKETS)}
 MAX_POSTINGS = 40
@@ -23,13 +23,15 @@ CERT_ALIASES = {
     "adsp": ("adsp", "데이터분석준전문가"),
     "sqld": ("sqld", "sql개발자"),
 }
-CERT_NAMES = {"컴퓨터활용능력1급": "컴퓨터활용능력 1급", "컴퓨터활용능력2급": "컴퓨터활용능력 2급",
-              "한국사능력검정1급": "한국사능력검정 1급", "adsp": "ADsP", "sqld": "SQLD"}
 TESTS = {"toeic": ("toeic", "토익"), "opic": ("opic", "오픽"), "toefl": ("toefl", "토플"), "teps": ("teps", "텝스")}
-TEST_NAMES = {"toeic": "TOEIC 점수", "opic": "OPIc 등급", "toefl": "TOEFL 점수", "teps": "TEPS 점수"}
 OPIC_LEVELS = ("nl", "nm", "nh", "il", "im1", "im2", "im3", "ih", "al")
-ORG_PRIORITY = {"공공기관": 0, "공기업": 0, "민간": 1, "외국계·해외": 1, "기타": 2}
-GENERIC = {"모집", "공고", "채용", "인턴", "인턴십", "체험형", "채용형", "청년", "신입", "모집공고", "안내", "참가자"}
+GENERIC = {"모집", "공고", "모집공고", "안내", "참가자", "참여자", "신청", "선발", "대학생", "청년", "장학생", "장학금",
+           "지원금", "지원사업", "서포터즈", "봉사단", "공모전", "대외활동"}
+# Job Radar sends jobs and internships. The agent is told to skip them; this catches the ones it lets through.
+JOB = re.compile(r"인턴|아르바이트|알바생|(신입|경력|신규|직원|공개|수시|정규직|계약직|기간제|근로자)[^\n]{0,8}(채용|공채)|채용 ?공고")
+# A condition on one of these can only be judged when the profile has the matching value.
+PERSONAL = {"income": ("income", "소득 조건"), "gpa": ("gpa", "성적 조건"), "residence": ("residence", "거주지 조건"),
+            "age": ("birth_year", "나이 조건"), "school": ("school", "학교 조건")}
 
 
 def identity(row):
@@ -116,7 +118,7 @@ def _cert_key(name):
 
 
 def apply_rules(row, profile, today):
-    requirements = row["requirements"]
+    requirements, known = row["requirements"], profile.get("support") or {}
     bucket = row["bucket"] if row["bucket"] in RANK else "excluded"
     missing = list(row["missing"])
 
@@ -130,28 +132,32 @@ def apply_rules(row, profile, today):
     languages = foreign_required(row, profile)
     if languages:
         raise_to("excluded", "필수 외국어: " + ", ".join(languages))
-    if requirements["experience_years"] > 0:
-        raise_to("excluded", f"경력 {requirements['experience_years']}년 이상 필수")
+    opens = iso_date(row["opens"])
+    if opens and opens > today:
+        raise_to("not_yet", f"접수 시작 {opens.isoformat()}")
     if graduation_blocked(row, profile, today):
         raise_to("not_yet", f"졸업 조건 미충족 ({requirements['graduation']})")
     for score in requirements["language_scores"]:
         if not score_ok(score, profile, today):
-            raise_to("test_needed" if obtainable_ok(score, profile) else "cert_needed", "어학 점수: " + score)
+            raise_to("prepare", "어학 점수: " + score + (" (응시하면 가능)" if obtainable_ok(score, profile) else ""))
     held = {_cert_key(c) for c in profile["certifications"]["held"]}
     planned = {_cert_key(c) for c in profile["certifications"]["planned"]}
     for cert in requirements["certifications_required"]:
         key = _cert_key(cert)
         if key not in held:
-            raise_to("cert_needed", cert + (" (취득 예정)" if key in planned else ""))
+            raise_to("prepare", cert + (" (취득 예정)" if key in planned else ""))
+    for field, (source, name) in PERSONAL.items():
+        if requirements[field].strip() and not known.get(source):
+            raise_to("check", f"{name}: {requirements[field].strip()}")
     return bucket, missing
 
 
 def _sort_key(row):
-    return (row["link_status"] != "verified", ORG_PRIORITY.get(row["org_type"], 2), row["deadline"] or "9999")
+    return row["link_status"] != "verified", row["deadline"] or "9999", KINDS.index(row["kind"])
 
 
 def process(postings, profile, saved, today, *, verify=links.verify):
-    dropped = {"duplicate": 0, "seen": 0, "expired": 0, "invalid_link": 0,
+    dropped = {"duplicate": 0, "seen": 0, "expired": 0, "job": 0, "invalid_link": 0,
                "over_limit": max(0, len(postings) - MAX_POSTINGS)}
     unique = {}
     for row in postings[:MAX_POSTINGS]:
@@ -163,48 +169,60 @@ def process(postings, profile, saved, today, *, verify=links.verify):
             dropped["seen"] += 1
         elif deadline and deadline < today:
             dropped["expired"] += 1
+        elif JOB.search(row["title"]):
+            dropped["job"] += 1
         else:
             unique[key] = {**row, "id": key}
     rows = list(unique.values())
     with ThreadPoolExecutor(max_workers=5) as pool:
         results = list(pool.map(lambda r: verify(r["url"], title_terms(r["organization"], r["title"], GENERIC)), rows))
-    kept = []
+    groups = {group: {bucket: [] for bucket in BUCKETS} for group in GROUPS}
     for row, (status, reason, final_url) in zip(rows, results):
         if status == "invalid":
             dropped["invalid_link"] += 1
-        else:
-            kept.append({**row, "url": final_url or row["url"], "link_status": status, "link_reason": reason})
-    career, activities = {bucket: [] for bucket in BUCKETS}, []
-    for row in kept:
-        if row["kind"] == "activity":
-            activities.append(row)
             continue
         bucket, missing = apply_rules(row, profile, today)
-        career[bucket].append({**row, "bucket": bucket, "missing": missing})
-    career["eligible"].sort(key=_sort_key)
-    for bucket in BUCKETS[1:]:
-        career[bucket].sort(key=lambda r: r["deadline"] or "9999")
-    activities.sort(key=lambda r: r["deadline"] or "9999")
-    return {"career": career, "activities": activities, "dropped": dropped,
-            "processed": [r["id"] for r in kept], "labels": [label(r) for r in kept]}
+        group = next(name for name, kinds in GROUPS.items() if row["kind"] in kinds)
+        groups[group][bucket].append({**row, "url": final_url or row["url"], "link_status": status,
+                                      "link_reason": reason, "bucket": bucket, "missing": missing})
+    for buckets in groups.values():
+        for found in buckets.values():
+            found.sort(key=_sort_key)
+    return {"groups": groups, "dropped": dropped}
 
 
-def top_cards(career, limit=10):
-    return [row for row in career["eligible"] if row["link_status"] == "verified"][:limit]
+def rows_of(buckets):
+    return [row for bucket in BUCKETS for row in buckets[bucket]]
 
 
-def _roadmap_name(item):
-    test = _test_of(item)
-    if test:
-        return TEST_NAMES[test]
-    key = _cert_key(item.replace("(취득 예정)", ""))
-    return CERT_NAMES.get(key, item.replace(" (취득 예정)", "").strip())
+def top_cards(buckets, limit=10):
+    """Take turns between kinds, so many contests cannot push out the few volunteer or supporter posts."""
+    queues = [[r for r in buckets["eligible"] if r["link_status"] == "verified" and r["kind"] == kind] for kind in KINDS]
+    picked = []
+    while len(picked) < limit and any(queues):
+        for queue in queues:
+            if queue and len(picked) < limit:
+                picked.append(queue.pop(0))
+    return sorted(picked, key=lambda r: KINDS.index(r["kind"]))
 
 
-def roadmap(career, limit=3):
-    counts = {}
-    for bucket in ("test_needed", "cert_needed"):
-        for row in career[bucket]:
-            for name in {_roadmap_name(item) for item in row["missing"]}:
-                counts[name] = counts.get(name, 0) + 1
-    return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
+def remember_openings(saved, group, rows, today):
+    """A post is sent once. Keep the ones not open yet, so the radar can say when applications start."""
+    waiting = saved.setdefault("upcoming", {})
+    for row in rows:
+        opens = iso_date(row["opens"])
+        if row["bucket"] == "not_yet" and opens and opens > today:
+            waiting[row["id"]] = {"group": group, "label": label(row), "url": row["url"], "opens": opens.isoformat(),
+                                  "deadline": row["deadline"]}
+
+
+def opened(saved, group, today):
+    """(id, post) of remembered posts whose applications have started and not ended."""
+    return [(key, post) for key, post in sorted(saved.get("upcoming", {}).items(), key=lambda kv: kv[1]["opens"])
+            if post["group"] == group and post["opens"] <= today.isoformat()
+            and (not iso_date(post["deadline"]) or iso_date(post["deadline"]) >= today)]
+
+
+def forget_openings(saved, group, today):
+    saved["upcoming"] = {key: post for key, post in saved.get("upcoming", {}).items()
+                         if post["group"] != group or post["opens"] > today.isoformat()}

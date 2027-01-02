@@ -1,4 +1,4 @@
-"""Read and validate the private career profile (version 2). Real values live only in Secrets."""
+"""Read and validate the private profile (version 2). Real values live only in Secrets."""
 import json
 import os
 import re
@@ -6,6 +6,8 @@ from datetime import date
 from pathlib import Path
 
 EXAMPLE = Path(__file__).with_name("profile.example.json")
+# Optional. Scholarships and subsidies depend on these; whatever is missing is reported as "확인 필요".
+SUPPORT_TEXT = ("residence", "school", "gpa", "income", "availability")
 
 
 def _strings(value, required=False):
@@ -38,6 +40,14 @@ def validate(p):
         "targets.employment": _strings(targets.get("employment")),
         "targets.regions": _strings(targets.get("regions")),
     }
+    support = p.get("support", {})
+    checks["support"] = isinstance(support, dict)
+    if checks["support"]:
+        checks.update({f"support.{name}": isinstance(support[name], str) for name in SUPPORT_TEXT if name in support})
+        if "birth_year" in support:
+            checks["support.birth_year"] = type(support["birth_year"]) is int
+        if "interests" in support:
+            checks["support.interests"] = _strings(support["interests"])
     problems = [name for name, ok in checks.items() if not ok]
     if problems:
         raise RuntimeError("프로필 항목 오류: " + ", ".join(problems))
